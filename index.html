@@ -269,8 +269,9 @@
 
                     const label = document.createElement('div');
                     label.className = 'bar-label';
-                    label.innerHTML = `${result.title}<br><small>${result.by}</small>`;
-                    label.title = `${result.title} by ${result.by}`;
+                    const title = result.title.trim() === '' ? 'Ohne Titel' : result.title;
+                    label.innerHTML = `${title}<br><small>${result.by}</small>`;
+                    label.title = `${title} by ${result.by}`;
 
                     bar.appendChild(value);
                     barWrapper.appendChild(bar);

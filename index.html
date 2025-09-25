@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Award Show Animation</title>
+    <style>
+        :root {
+            --background-color: #121212;
+            --text-color: #f0f0f0;
+            --gold-primary: #ffd700;
+            --gold-secondary: #f9b208;
+            --bar-background: #282828;
+            --eliminated-opacity: 0.2;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap');
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+        }
+
+        .main-controls {
+            background-color: var(--bar-background);
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            width: 90%;
+            max-width: 1200px;
+            justify-content: center;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        #category-select, button, input {
+            font-size: 1rem;
+            padding: 0.5rem;
+            background-color: #333;
+            color: var(--text-color);
+            border: 1px solid #555;
+            border-radius: 5px;
+        }
+
+        #animate-btn {
+            font-weight: bold;
+            background: linear-gradient(45deg, var(--gold-secondary), var(--gold-primary));
+            color: #121212;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        #animate-btn:hover { transform: scale(1.05); box-shadow: 0 0 15px var(--gold-primary); }
+
+        .chart-container {
+            width: 90%;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 2rem;
+        }
+
+        #category-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 3rem;
+            color: var(--gold-primary);
+            text-shadow: 0 0 10px var(--gold-secondary);
+        }
+
+        .bar-chart {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: stretch;
+            gap: 2rem;
+            height: 400px;
+            width: 100%;
+        }
+
+        .bar-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            transition: opacity 0.4s ease;
+        }
+        
+        .bar {
+            width: 80%;
+            max-width: 120px;
+            height: 0;
+            background: linear-gradient(180deg, var(--gold-primary), var(--gold-secondary));
+            border-radius: 5px 5px 0 0;
+            box-shadow: 0 2px 8px rgba(255, 215, 0, 0.3);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 0.5rem;
+        }
+
+        .bar-label {
+            margin-top: 1rem;
+            font-size: 1.1rem;
+            text-align: center;
+            font-weight: 300;
+            line-height: 1.3;
+            height: 4em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .bar-label small {
+            font-size: 0.9em;
+            color: #bdbdbd;
+        }
+        
+        .bar-value {
+           color: #121212;
+           font-weight: bold;
+           font-size: 0.9rem;
+           opacity: 0;
+           transition: opacity 0.5s ease 0.5s;
+        }
+
+        body.show-votes .bar-value {
+            opacity: 1;
+        }
+
+        .bar-wrapper.eliminated {
+            opacity: var(--eliminated-opacity);
+        }
+
+        .bar-wrapper.finalist .bar-label {
+            font-weight: 700;
+            color: var(--gold-primary);
+        }
+
+    </style>
+</head>
+<body class="votes-hidden">
+
+    <div class="main-controls">
+        <div class="control-group">
+            <label for="category-select">Kategorie:</label>
+            <select id="category-select"></select>
+        </div>
+        <button id="animate-btn">Animation starten</button>
+    </div>
+
+    <div class="main-controls">
+        <div class="control-group">
+            <label for="speed-slider">Speed:</label>
+            <input type="range" id="speed-slider" min="1" max="10" value="5" step="0.5">
+        </div>
+        <div class="control-group">
+            <label for="order-toggle">Reihenfolge:</label>
+            <button id="order-toggle">Zufällig</button>
+        </div>
+        <div class="control-group">
+            <input type="checkbox" id="show-votes-toggle">
+            <label for="show-votes-toggle">Stimmen zeigen</label>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <h1 id="category-title"></h1>
+        <div id="chart" class="bar-chart"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const categorySelect = document.getElementById('category-select');
+            const animateBtn = document.getElementById('animate-btn');
+            const chartContainer = document.getElementById('chart');
+            const categoryTitle = document.getElementById('category-title');
+            const speedSlider = document.getElementById('speed-slider');
+            const orderToggle = document.getElementById('order-toggle');
+            const showVotesToggle = document.getElementById('show-votes-toggle');
+
+            // --- State ---
+            let data = {};
+            let currentCategory = '';
+            let animationSpeed = 5.0;
+            let isRandomOrder = true;
+
+            // --- Functions ---
+            async function loadData() {
+                try {
+                    const response = await fetch('vote_evaluation_results.json');
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    data = await response.json();
+                    const categories = Object.keys(data);
+                    categorySelect.innerHTML = categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                    currentCategory = categorySelect.value;
+                    displayCategory();
+                } catch (error) {
+                    categoryTitle.textContent = 'Fehler beim Laden der Daten.';
+                    console.error('Could not load data:', error);
+                }
+            }
+
+            function displayCategory() {
+                chartContainer.innerHTML = '';
+                if (!data[currentCategory]) return;
+
+                categoryTitle.textContent = currentCategory;
+                const categoryData = data[currentCategory];
+                
+                let resultsToDisplay = [...categoryData.results];
+                if (isRandomOrder) {
+                    resultsToDisplay.sort(() => Math.random() - 0.5);
+                }
+
+                resultsToDisplay.forEach((result) => {
+                    const barWrapper = document.createElement('div');
+                    barWrapper.className = 'bar-wrapper';
+                    // Get original rank by finding the result in the original sorted array
+                    barWrapper.dataset.rank = categoryData.results.indexOf(result) + 1;
+
+                    const bar = document.createElement('div');
+                    bar.className = 'bar';
+                    
+                    const value = document.createElement('span');
+                    value.className = 'bar-value';
+                    value.textContent = `${result.votes}`;
+
+                    const label = document.createElement('div');
+                    label.className = 'bar-label';
+                    label.innerHTML = `${result.title}<br><small>${result.by}</small>`;
+                    label.title = `${result.title} by ${result.by}`;
+
+                    bar.appendChild(value);
+                    barWrapper.appendChild(bar);
+                    barWrapper.appendChild(label);
+                    chartContainer.appendChild(barWrapper);
+                });
+            }
+
+            function runAnimation() {
+                const wrappers = chartContainer.querySelectorAll('.bar-wrapper');
+                wrappers.forEach(w => {
+                    w.classList.remove('eliminated', 'finalist');
+                    const bar = w.querySelector('.bar');
+                    bar.style.transition = 'none';
+                    bar.style.height = '0';
+                });
+
+                setTimeout(() => {
+                    wrappers.forEach(w => {
+                        const bar = w.querySelector('.bar');
+                        const rank = parseInt(w.dataset.rank, 10);
+                        
+                        let finalHeight = (rank <= 2) ? 100 : (70 - (rank * 10));
+                        const maxDuration = animationSpeed;
+                        const duration = maxDuration * (finalHeight / 100);
+
+                        bar.style.transition = `height ${duration}s cubic-bezier(0.4, 0, 0.5, 1)`;
+                        bar.style.height = `${finalHeight}%`;
+                    });
+                }, 100);
+
+                const longestAnimation = animationSpeed;
+                setTimeout(() => {
+                    wrappers.forEach(w => {
+                        const rank = parseInt(w.dataset.rank, 10);
+                        if (rank > 2) w.classList.add('eliminated');
+                        else w.classList.add('finalist');
+                    });
+                }, (longestAnimation * 1000) + 1000);
+            }
+
+            // --- Event Listeners ---
+            categorySelect.addEventListener('change', (e) => {
+                currentCategory = e.target.value;
+                displayCategory();
+            });
+
+            animateBtn.addEventListener('click', runAnimation);
+
+            speedSlider.addEventListener('input', (e) => {
+                animationSpeed = parseFloat(e.target.value);
+            });
+
+            orderToggle.addEventListener('click', () => {
+                isRandomOrder = !isRandomOrder;
+                orderToggle.textContent = isRandomOrder ? 'Zufällig' : 'Sortiert';
+                displayCategory();
+            });
+
+            showVotesToggle.addEventListener('change', (e) => {
+                document.body.classList.toggle('show-votes', e.target.checked);
+            });
+
+            loadData();
+        });
+    </script>
+
+</body>
+</html>
